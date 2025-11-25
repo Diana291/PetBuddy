@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1044623471697",
+    "project_id": "petbuddy-1bfd1",
+    "storage_bucket": "petbuddy-1bfd1.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1044623471697:android:6cec5350ed277e5df8b470",
+        "android_client_info": {
+          "package_name": "com.example.dpsp_petbuddy"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB8mCSAJbc0zoTXtHaEqlSkaQh5rjFW6mI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
