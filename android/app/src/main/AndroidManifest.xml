@@ -1,4 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+<!-- Permisos -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Para Android 13+ (API 33) es recomendable declarar este permiso -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application
         android:label="dpsp_petbuddy"
         android:name="${applicationName}"
@@ -30,6 +36,12 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+
+            <!-- Canal por defecto para notificaciones de FCM / locales -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="high_importance_channel" />
+
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

@@ -1,36 +1,102 @@
-/*import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 class NotificationService {
-  static final FlutterLocalNotificationsPlugin notificationsPlugin =
+  NotificationService._();
+
+  static final FirebaseMessaging _messaging = FirebaseMessaging.instance;
+  static final FlutterLocalNotificationsPlugin _localNotificationsPlugin =
       FlutterLocalNotificationsPlugin();
 
-  static Future<void> initialize() async {
-    const AndroidInitializationSettings androidSettings =
-        AndroidInitializationSettings('@mipmap/ic_launcher');
+  static const AndroidNotificationChannel _androidChannel =
+      AndroidNotificationChannel(
+        'high_importance_channel',
+        'High Importance Notifications',
+        description: 'Este canal se usa para notificaciones importantes.',
+        importance: Importance.high,
+      );
 
-    const InitializationSettings settings = InitializationSettings(
-      android: androidSettings,
+  static Future<void> init() async {
+    await _initLocalNotifications();
+
+    NotificationSettings settings = await _messaging.requestPermission(
+      alert: true,
+      badge: true,
+      sound: true,
     );
 
-    await notificationsPlugin.initialize(settings);
+    debugPrint('Permisos notificaciones: ${settings.authorizationStatus}');
+
+    final token = await _messaging.getToken();
+    debugPrint('FCM Token: $token');
+
+    FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
+      debugPrint('Mensaje en FOREGROUND: ${message.messageId}');
+      debugPrint('Data: ${message.data}');
+
+      if (message.notification != null) {
+        debugPrint(
+          'Notificación: ${message.notification!.title} '
+          '- ${message.notification!.body}',
+        );
+      }
+      await _showLocalNotificationFromFCM(message);
+    });
+
+    FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+      debugPrint('El usuario abrió la app desde una notificación');
+    });
   }
 
-  static Future<void> showNotification({
-    required String title,
-    required String body,
-  }) async {
-    const AndroidNotificationDetails androidDetails =
-        AndroidNotificationDetails(
-          'canal_importante',
-          'Notificaciones Generales',
-          importance: Importance.high,
-          priority: Priority.high,
-        );
-    const NotificationDetails generalNotificationDetails = NotificationDetails(
-      android: androidDetails,
+  static Future<void> _initLocalNotifications() async {
+    const AndroidInitializationSettings androidInitSettings =
+        AndroidInitializationSettings('@mipmap/ic_launcher');
+    const DarwinInitializationSettings darwinInitSettings =
+        DarwinInitializationSettings();
+    const InitializationSettings initSettings = InitializationSettings(
+      android: androidInitSettings,
+      iOS: darwinInitSettings,
+      macOS: darwinInitSettings,
     );
+    await _localNotificationsPlugin.initialize(
+      initSettings,
+      onDidReceiveNotificationResponse: (NotificationResponse response) {
+        debugPrint('Notificación tocada. Payload: ${response.payload}');
+      },
+    );
+    await _localNotificationsPlugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >()
+        ?.createNotificationChannel(_androidChannel);
+  }
 
-    await notificationsPlugin.show(0, title, body, generalNotificationDetails);
+  static Future<void> _showLocalNotificationFromFCM(
+    RemoteMessage message,
+  ) async {
+    final notification = message.notification;
+    final android = message.notification?.android;
+
+    if (notification != null && android != null) {
+      await _localNotificationsPlugin.show(
+        notification.hashCode,
+        notification.title ?? 'Nueva notificación',
+        notification.body ?? '',
+        NotificationDetails(
+          android: AndroidNotificationDetails(
+            _androidChannel.id,
+            _androidChannel.name,
+            channelDescription: _androidChannel.description,
+            importance: Importance.high,
+            priority: Priority.high,
+            icon: android.smallIcon ?? '@mipmap/ic_launcher',
+          ),
+          iOS: const DarwinNotificationDetails(),
+          macOS: const DarwinNotificationDetails(),
+        ),
+        payload: message.data['route'],
+      );
+    }
   }
 }
-*/
