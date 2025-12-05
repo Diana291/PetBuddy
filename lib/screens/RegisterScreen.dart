@@ -102,7 +102,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 const SizedBox(height: 10),
                 const CircleAvatar(
                   radius: 50,
-                  backgroundImage: AssetImage("assets/images/register.jpg"),
+                  backgroundImage: AssetImage("assets/images/agregar.png"),
                 ),
                 const SizedBox(height: 25),
                 TextFormField(

@@ -4,14 +4,17 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:csv/csv.dart';
-import 'package:image_picker/image_picker.dart'; // 📌 AGREGADO
+import 'package:image_picker/image_picker.dart';
 
 import '../database/bd_mascotas.dart';
 import '../models/mascota_model.dart';
 import '../utils/backup_utils.dart';
 
 class AgregarMascotaScreen extends StatefulWidget {
-  const AgregarMascotaScreen({super.key});
+  // 👇 NUEVO: mascota opcional para editar
+  final Mascota? mascotaParaEditar;
+
+  const AgregarMascotaScreen({super.key, this.mascotaParaEditar});
 
   @override
   State<AgregarMascotaScreen> createState() => _AgregarMascotaScreenState();
@@ -30,7 +33,7 @@ class _AgregarMascotaScreenState extends State<AgregarMascotaScreen> {
 
   bool _busy = false;
 
-  // 📌 NUEVO: Imagen tomada con la cámara
+  // Imagen tomada con la cámara
   File? _imagenMascota;
 
   void _ok(String msg) {
@@ -61,6 +64,17 @@ class _AgregarMascotaScreenState extends State<AgregarMascotaScreen> {
   void initState() {
     super.initState();
     _cargarMascotas();
+
+    // 👇 NUEVO: si viene una mascota para editar, llenamos el formulario
+    if (widget.mascotaParaEditar != null) {
+      final m = widget.mascotaParaEditar!;
+      _idMascotaEditando = m.id;
+      nombreCtrl.text = m.nombre;
+      especieCtrl.text = m.especie;
+      razaCtrl.text = m.raza;
+      edadCtrl.text = m.edad;
+      sexoCtrl.text = m.sexo;
+    }
   }
 
   void _cargarMascotas() async {
@@ -133,7 +147,7 @@ class _AgregarMascotaScreenState extends State<AgregarMascotaScreen> {
     });
   }
 
-  // 📸 MÉTODO NUEVO PARA TOMAR FOTO
+  // Tomar foto
   Future<void> _tomarFoto() async {
     final picker = ImagePicker();
     final XFile? foto = await picker.pickImage(source: ImageSource.camera);
@@ -274,152 +288,180 @@ class _AgregarMascotaScreenState extends State<AgregarMascotaScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.orange[100],
-      appBar: AppBar(
-        title: const Text("Agregar nueva mascota"),
-        backgroundColor: Colors.redAccent,
-        actions: [
-          IconButton(
-            tooltip: 'Recuperar desde CSV',
-            icon: const Icon(Icons.restore),
-            onPressed: _busy ? null : _restoreFromCsv,
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        backgroundColor: Colors.orange[100],
+        appBar: AppBar(
+          title: const Text("Mascotas"),
+          backgroundColor: Colors.redAccent,
+          actions: [
+            IconButton(
+              tooltip: 'Recuperar desde CSV',
+              icon: const Icon(Icons.restore),
+              onPressed: _busy ? null : _restoreFromCsv,
+            ),
+            IconButton(
+              tooltip: 'Exportar a CSV',
+              icon: const Icon(Icons.save_alt),
+              onPressed: _busy ? null : _exportCsv,
+            ),
+          ],
+          bottom: const TabBar(
+            indicatorColor: Colors.white,
+            labelColor: Colors.white,
+            labelStyle: TextStyle(fontWeight: FontWeight.bold),
+            tabs: [
+              Tab(text: 'Formulario'),
+              Tab(text: 'Mascotas'),
+            ],
           ),
-          IconButton(
-            tooltip: 'Exportar a CSV',
-            icon: const Icon(Icons.save_alt),
-            onPressed: _busy ? null : _exportCsv,
-          ),
-        ],
-      ),
-
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
+        ),
+        body: TabBarView(
           children: [
-            // ⭐⭐⭐ FOTO EN CÍRCULO + BOTÓN ⭐⭐⭐
-            Column(
-              children: [
-                // 🔵 FOTO CIRCULAR
-                CircleAvatar(
-                  radius: 70,
-                  backgroundColor: Colors.orange[200],
-                  backgroundImage: _imagenMascota != null
-                      ? FileImage(_imagenMascota!)
-                      : null,
-                  child: _imagenMascota == null
-                      ? const Icon(Icons.pets, size: 60, color: Colors.white)
-                      : null,
+            // ====== TAB 1: FORMULARIO ======
+            _buildFormularioTab(),
+
+            // ====== TAB 2: LISTA DE MASCOTAS ======
+            _buildListaMascotasTab(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFormularioTab() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16.0),
+      child: Column(
+        children: [
+          // FOTO EN CÍRCULO + BOTÓN
+          Column(
+            children: [
+              CircleAvatar(
+                radius: 70,
+                backgroundColor: Colors.orange[200],
+                backgroundImage: _imagenMascota != null
+                    ? FileImage(_imagenMascota!)
+                    : null,
+                child: _imagenMascota == null
+                    ? const Icon(Icons.pets, size: 60, color: Colors.white)
+                    : null,
+              ),
+              const SizedBox(height: 12),
+              ElevatedButton.icon(
+                onPressed: _tomarFoto,
+                icon: const Icon(Icons.camera_alt, color: Colors.white),
+                label: const Text(
+                  "Tomar Foto",
+                  style: TextStyle(color: Colors.white),
                 ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.deepOrange,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 25),
 
+          Form(
+            key: _formKey,
+            child: Column(
+              children: [
+                _buildTextField(nombreCtrl, "Nombre", Icons.pets),
+                _buildTextField(especieCtrl, "Especie", Icons.bug_report),
+                _buildTextField(razaCtrl, "Raza", Icons.all_inclusive),
+                _buildTextField(
+                  edadCtrl,
+                  "Edad",
+                  Icons.calendar_today,
+                  isNumber: true,
+                ),
+                _buildTextField(sexoCtrl, "Sexo", Icons.male),
                 const SizedBox(height: 12),
-
-                // BOTÓN PARA TOMAR FOTO
-                ElevatedButton.icon(
-                  onPressed: _tomarFoto,
-                  icon: const Icon(Icons.camera_alt, color: Colors.white),
-                  label: const Text(
-                    "Tomar Foto",
-                    style: TextStyle(color: Colors.white),
+                if (_busy)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 8.0),
+                    child: LinearProgressIndicator(),
                   ),
+                ElevatedButton(
+                  onPressed: _busy ? null : _guardarMascota,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.deepOrange,
+                    backgroundColor: Colors.redAccent,
+                  ),
+                  child: Text(
+                    _idMascotaEditando == null
+                        ? "Guardar Mascota"
+                        : "Actualizar Mascota",
+                    style: const TextStyle(color: Colors.white),
                   ),
                 ),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
 
-            const SizedBox(height: 25),
+  Widget _buildListaMascotasTab() {
+    if (_mascotas.isEmpty) {
+      return const Center(
+        child: Text(
+          "No hay mascotas registradas",
+          style: TextStyle(fontWeight: FontWeight.w500),
+        ),
+      );
+    }
 
-            // ------------------- FORMULARIO -------------------
-            Form(
-              key: _formKey,
-              child: Column(
+    return Padding(
+      padding: const EdgeInsets.all(10.0),
+      child: ListView.builder(
+        itemCount: _mascotas.length,
+        itemBuilder: (context, index) {
+          final mascota = _mascotas[index];
+          return Card(
+            color: Colors.white,
+            margin: const EdgeInsets.symmetric(vertical: 6),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            elevation: 3,
+            child: ListTile(
+              leading: const Icon(
+                Icons.pets,
+                color: Colors.redAccent,
+                size: 30,
+              ),
+              title: Text(
+                mascota["nombre"]!,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              subtitle: Text(
+                "Especie: ${mascota["especie"]}\n"
+                "Raza: ${mascota["raza"]}\n"
+                "Edad: ${mascota["edad"]}  |  Sexo: ${mascota["sexo"]}",
+              ),
+              isThreeLine: true,
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  _buildTextField(nombreCtrl, "Nombre", Icons.pets),
-                  _buildTextField(especieCtrl, "Especie", Icons.bug_report),
-                  _buildTextField(razaCtrl, "Raza", Icons.all_inclusive),
-                  _buildTextField(
-                    edadCtrl,
-                    "Edad",
-                    Icons.calendar_today,
-                    isNumber: true,
+                  IconButton(
+                    icon: const Icon(Icons.edit, color: Colors.blueAccent),
+                    onPressed: () => _editarMascota(mascota),
                   ),
-                  _buildTextField(sexoCtrl, "Sexo", Icons.male),
-
-                  const SizedBox(height: 12),
-
-                  if (_busy)
-                    const Padding(
-                      padding: EdgeInsets.only(bottom: 8.0),
-                      child: LinearProgressIndicator(),
-                    ),
-
-                  ElevatedButton(
-                    onPressed: _guardarMascota,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.redAccent,
-                    ),
-                    child: Text(
-                      _idMascotaEditando == null
-                          ? "Guardar Mascota"
-                          : "Actualizar Mascota",
-                      style: const TextStyle(color: Colors.white),
+                  IconButton(
+                    icon: const Icon(Icons.delete, color: Colors.redAccent),
+                    onPressed: () => _eliminarMascota(
+                      int.parse(mascota["id"]!),
+                      mascota["nombre"]!,
                     ),
                   ),
                 ],
               ),
             ),
-
-            const SizedBox(height: 20),
-
-            // ------------------- LISTA -------------------
-            Expanded(
-              child: _mascotas.isEmpty
-                  ? const Center(child: Text("No hay mascotas registradas"))
-                  : ListView.builder(
-                      itemCount: _mascotas.length,
-                      itemBuilder: (context, index) {
-                        final mascota = _mascotas[index];
-                        return Card(
-                          child: ListTile(
-                            leading: const Icon(
-                              Icons.pets,
-                              color: Colors.redAccent,
-                            ),
-                            title: Text(mascota["nombre"]!),
-                            subtitle: Text(
-                              "Especie: ${mascota["especie"]}, Raza: ${mascota["raza"]}, Edad: ${mascota["edad"]}, Sexo: ${mascota["sexo"]}",
-                            ),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  icon: const Icon(
-                                    Icons.edit,
-                                    color: Colors.blueAccent,
-                                  ),
-                                  onPressed: () => _editarMascota(mascota),
-                                ),
-                                IconButton(
-                                  icon: const Icon(
-                                    Icons.delete,
-                                    color: Colors.redAccent,
-                                  ),
-                                  onPressed: () => _eliminarMascota(
-                                    int.parse(mascota["id"]!),
-                                    mascota["nombre"]!,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
